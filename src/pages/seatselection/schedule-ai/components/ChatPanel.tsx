@@ -4,6 +4,7 @@ import KeyboardDoubleArrowRightRoundedIcon from '@mui/icons-material/KeyboardDou
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
 import StopCircleRoundedIcon from '@mui/icons-material/StopCircleRounded';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Drawer from '@mui/material/Drawer';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
@@ -24,17 +25,19 @@ interface Props {
 export const CHAT_PANEL_WIDTH = 420;
 
 export default function ChatPanel({ chat, disabled, open, onClose }: Props) {
-  const { entries, streaming, activity, running, send, stop } = chat;
+  const { entries, streaming, activity, running, paused, send, resume, stop } =
+    chat;
   const [input, setInput] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
+  const inputDisabled = disabled || paused;
 
   useEffect(() => {
     const scroll = scrollRef.current;
     if (scroll) scroll.scrollTop = scroll.scrollHeight;
-  }, [entries, streaming, activity, running]);
+  }, [entries, streaming, activity, running, paused, open]);
 
   function submit() {
-    if (disabled || running || !input.trim()) return;
+    if (inputDisabled || running || !input.trim()) return;
     send(input);
     setInput('');
   }
@@ -233,6 +236,29 @@ export default function ChatPanel({ chat, disabled, open, onClose }: Props) {
               <LinearProgress sx={{ mt: 0.75, borderRadius: 1 }} />
             </Box>
           )}
+          {paused && (
+            <Stack
+              spacing={1}
+              sx={{ bgcolor: 'action.hover', borderRadius: 2, p: 1.5 }}
+            >
+              <Typography variant="body2">
+                已达到本轮执行上限，是否继续当前任务？
+              </Typography>
+              <Stack direction="row" spacing={1}>
+                <Button
+                  variant="contained"
+                  size="small"
+                  onClick={resume}
+                  disabled={disabled}
+                >
+                  继续执行
+                </Button>
+                <Button size="small" onClick={stop}>
+                  停止任务
+                </Button>
+              </Stack>
+            </Stack>
+          )}
         </Stack>
 
         <Box
@@ -260,7 +286,7 @@ export default function ChatPanel({ chat, disabled, open, onClose }: Props) {
             maxRows={6}
             fullWidth
             value={input}
-            disabled={disabled}
+            disabled={inputDisabled}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
               if (
@@ -280,7 +306,7 @@ export default function ChatPanel({ chat, disabled, open, onClose }: Props) {
                     <IconButton
                       type={running ? 'button' : 'submit'}
                       aria-label={running ? '停止生成' : '发送排班指令'}
-                      disabled={!running && (disabled || !input.trim())}
+                      disabled={!running && (inputDisabled || !input.trim())}
                       onClick={(event) => {
                         event.stopPropagation();
                         if (running) stop();

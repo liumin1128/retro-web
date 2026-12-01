@@ -1,8 +1,22 @@
 import { getErrorMessage } from '../../utils/common';
-import type { ModelMessage, ModelRequest, ToolExecutor } from './types';
+import type {
+  ModelMessage,
+  ModelRequest,
+  ToolCall,
+  ToolExecutor,
+} from './types';
 
-const MAX_MODEL_TURNS = 8;
-const MAX_TOOL_CALLS = 24;
+const MAX_MODEL_TURNS = 64;
+const MAX_TOOL_CALLS = 192;
+
+export interface AgentCheckpoint {
+  messages: ModelMessage[];
+  pendingCalls: ToolCall[];
+}
+
+type AgentResult =
+  | { status: 'completed'; messages: ModelMessage[] }
+  | { status: 'paused'; checkpoint: AgentCheckpoint };
 
 export type AgentEvent =
   | { type: 'message_delta'; text: string }
@@ -19,55 +33,61 @@ function parseArguments(value: string): Record<string, unknown> {
 }
 
 export async function runScheduleAgent(
-  messages: ModelMessage[],
+  checkpoint: AgentCheckpoint,
   request: ModelRequest,
   execute: ToolExecutor,
   emit: (event: AgentEvent) => void,
   signal: AbortSignal,
-): Promise<ModelMessage[]> {
-  const history = [...messages];
-  let totalCalls = 0;
+): Promise<AgentResult> {
+  const history = [...checkpoint.messages];
+  let calls = checkpoint.pendingCalls;
+  let nextCall = 0;
+  let modelTurns = 0;
 
-  for (let turn = 0; turn < MAX_MODEL_TURNS; turn += 1) {
+  for (let toolCalls = 0; toolCalls < MAX_TOOL_CALLS; toolCalls += 1) {
     signal.throwIfAborted();
-    // eslint-disable-next-line no-await-in-loop
-    const message = await request(
-      history,
-      (text) => emit({ type: 'message_delta', text }),
-      signal,
-    );
-    signal.throwIfAborted();
-    history.push(message);
-    emit({ type: 'message_end', text: message.content });
+    if (nextCall === calls.length) {
+      if (modelTurns === MAX_MODEL_TURNS) break;
 
-    const calls = message.tool_calls ?? [];
-    if (!calls.length) return history;
-    totalCalls += calls.length;
-    if (totalCalls > MAX_TOOL_CALLS) break;
-
-    for (let index = 0; index < calls.length; index += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      const message = await request(
+        history,
+        (text) => emit({ type: 'message_delta', text }),
+        signal,
+      );
       signal.throwIfAborted();
-      const call = calls[index];
-      const { name, arguments: args } = call.function;
-      emit({ type: 'tool_start', name });
-
-      let result: object;
-      try {
-        // eslint-disable-next-line no-await-in-loop
-        result = await execute(name, parseArguments(args), signal);
-      } catch (error) {
-        signal.throwIfAborted();
-        result = { error: getErrorMessage(error) };
-      }
-      signal.throwIfAborted();
-      history.push({
-        role: 'tool',
-        tool_call_id: call.id,
-        content: JSON.stringify(result),
-      });
-      emit({ type: 'tool_end' });
+      modelTurns += 1;
+      history.push(message);
+      emit({ type: 'message_end', text: message.content });
+      calls = message.tool_calls ?? [];
+      nextCall = 0;
+      if (!calls.length) return { status: 'completed', messages: history };
     }
+
+    const call = calls[nextCall];
+    const { name, arguments: args } = call.function;
+    emit({ type: 'tool_start', name });
+
+    let result: object;
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      result = await execute(name, parseArguments(args), signal);
+    } catch (error) {
+      signal.throwIfAborted();
+      result = { error: getErrorMessage(error) };
+    }
+    signal.throwIfAborted();
+    history.push({
+      role: 'tool',
+      tool_call_id: call.id,
+      content: JSON.stringify(result),
+    });
+    nextCall += 1;
+    emit({ type: 'tool_end' });
   }
 
-  throw new Error('已达到本条指令的执行步数上限，可继续查看当前草稿');
+  return {
+    status: 'paused',
+    checkpoint: { messages: history, pendingCalls: calls.slice(nextCall) },
+  };
 }

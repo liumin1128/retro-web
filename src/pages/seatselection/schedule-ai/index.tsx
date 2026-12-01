@@ -63,6 +63,10 @@ export default function ScheduleAi() {
   const canUseAi = !!actor?.tags?.includes('ComTech');
 
   useEffect(() => {
+    if (chat.paused) setAiOpen(true);
+  }, [chat.paused]);
+
+  useEffect(() => {
     table.current
       ?.querySelector('[data-selected-schedule-date]')
       ?.scrollIntoView({ block: 'nearest', inline: 'center' });

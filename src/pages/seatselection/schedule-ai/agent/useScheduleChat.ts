@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { getErrorMessage } from '../../utils/common';
+import { recentHistory } from './history';
 import { runScheduleAgent } from './loop';
+import type { AgentCheckpoint } from './loop';
 import { toolNames } from './scheduleTools';
 import type { ModelMessage, ModelRequest, ToolExecutor } from './types';
 
@@ -10,13 +12,9 @@ export interface ChatEntry {
   text: string;
 }
 
-function recentHistory(messages: ModelMessage[]) {
-  if (messages.length <= 80) return messages;
-  const index = messages.findIndex(
-    (message, i) => i >= messages.length - 80 && message.role === 'user',
-  );
-  return index === -1 ? [] : messages.slice(index);
-}
+const STOPPED_MESSAGE = '已停止。已暂存的改动仍可预览。';
+
+type ChatStatus = 'idle' | 'running' | 'paused';
 
 export default function useScheduleChat(
   request: ModelRequest,
@@ -25,10 +23,11 @@ export default function useScheduleChat(
   const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [streaming, setStreaming] = useState('');
   const [activity, setActivity] = useState('');
-  const [running, setRunning] = useState(false);
+  const [status, setStatus] = useState<ChatStatus>('idle');
   const history = useRef<ModelMessage[]>([]);
   const sequence = useRef(0);
   const active = useRef<AbortController>();
+  const pausedRun = useRef<AgentCheckpoint>();
 
   useEffect(
     () => () => {
@@ -44,17 +43,14 @@ export default function useScheduleChat(
     setEntries((previous) => [...previous, entry]);
   }
 
-  async function send(text: string) {
-    const content = text.trim();
-    if (!content || active.current) return;
+  async function run(checkpoint: AgentCheckpoint) {
     const controller = new AbortController();
     active.current = controller;
-    setRunning(true);
-    addEntry('user', content);
+    setStatus('running');
 
     try {
-      const messages = await runScheduleAgent(
-        [...history.current, { role: 'user', content }],
+      const result = await runScheduleAgent(
+        checkpoint,
         request,
         execute,
         (event) => {
@@ -79,32 +75,65 @@ export default function useScheduleChat(
         },
         controller.signal,
       );
-      history.current = recentHistory(messages);
+      if (active.current !== controller) return;
+      controller.signal.throwIfAborted();
+      if (result.status === 'paused') {
+        pausedRun.current = result.checkpoint;
+      } else {
+        history.current = recentHistory(result.messages);
+      }
     } catch (error) {
       if (active.current === controller) {
         addEntry(
           'notice',
-          controller.signal.aborted
-            ? '已停止。已暂存的改动仍可预览。'
-            : getErrorMessage(error),
+          controller.signal.aborted ? STOPPED_MESSAGE : getErrorMessage(error),
         );
       }
     } finally {
       if (active.current === controller) {
         setActivity('');
         setStreaming('');
-        setRunning(false);
+        setStatus(pausedRun.current ? 'paused' : 'idle');
         active.current = undefined;
       }
     }
+  }
+
+  async function send(text: string) {
+    const content = text.trim();
+    if (!content || active.current || pausedRun.current) return;
+    addEntry('user', content);
+    await run({
+      messages: [...history.current, { role: 'user', content }],
+      pendingCalls: [],
+    });
+  }
+
+  async function resume() {
+    const checkpoint = pausedRun.current;
+    if (!checkpoint || active.current) return;
+    pausedRun.current = undefined;
+    await run(checkpoint);
+  }
+
+  function stop() {
+    if (pausedRun.current) {
+      pausedRun.current = undefined;
+      setStatus('idle');
+      addEntry('notice', STOPPED_MESSAGE);
+      return;
+    }
+    active.current?.abort();
   }
 
   return {
     entries,
     streaming,
     activity,
-    running,
+    running: status === 'running',
+    paused: status === 'paused',
     send,
-    stop: () => active.current?.abort(),
+    resume,
+    stop,
   };
 }

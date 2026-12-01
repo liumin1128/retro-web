@@ -1,6 +1,7 @@
 import { API_URL, USER_TOKEN } from '@/configs/base';
 import { getStorage } from '@/utils/store';
 import { readDeepSeekStream } from './deepseekStream';
+import { serializeScheduleRequest } from './history';
 import type { ModelMessage } from './types';
 
 export async function requestScheduleModel(
@@ -23,7 +24,7 @@ export async function requestScheduleModel(
         'Content-Type': 'application/json',
         Accept: 'text/event-stream',
       },
-      body: JSON.stringify({ messages, today, viewDate }),
+      body: serializeScheduleRequest(messages, today, viewDate),
       signal,
     },
   );
