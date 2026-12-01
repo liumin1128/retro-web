@@ -14,6 +14,7 @@ import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import ChecklistRtlIcon from '@mui/icons-material/ChecklistRtl';
 import { history } from 'umi';
 import Modal, { ModalMethods } from '@/components/ModalRefV2';
+import { useFindUserInfoQuery } from '@/generated/graphql';
 import Table from '../components/ScheduleTable';
 import FullScreen from '../components/FullScreen';
 import MultiSelect from '../components/MultiSelect';
@@ -21,6 +22,9 @@ import MultiSelect from '../components/MultiSelect';
 const Retro: React.FunctionComponent = () => {
   const [date, setDate] = useState<Dayjs>(dayjs().startOf('day'));
   const [fullScreen, setFullScreen] = useState(false);
+  const { data: userInfo } = useFindUserInfoQuery();
+  const isAdmin =
+    !!userInfo?.findUserInfo?.tags?.includes('SeatSelectionAdmin');
 
   const toogleFullScreen = () => {
     setFullScreen(!fullScreen);
@@ -137,18 +141,20 @@ const Retro: React.FunctionComponent = () => {
           </IconButton>
         </Tooltip>
 
-        <Button
-          color="inherit"
-          startIcon={<AutoAwesomeIcon />}
-          aria-label="AI 排班"
-          onClick={() => {
-            history.push(
-              `/seatselection/schedule-ai?date=${date.format('YYYY-MM-DD')}`,
-            );
-          }}
-        >
-          AI
-        </Button>
+        {isAdmin && (
+          <Button
+            color="inherit"
+            startIcon={<AutoAwesomeIcon />}
+            aria-label="AI 排班"
+            onClick={() => {
+              history.push(
+                `/seatselection/schedule-ai?date=${date.format('YYYY-MM-DD')}`,
+              );
+            }}
+          >
+            AI
+          </Button>
+        )}
       </>
     );
   };
