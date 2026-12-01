@@ -30,6 +30,7 @@ interface BuildColumnsArgs {
   filterUsers: UserFieldsFragment[];
   currentUserId?: string;
   isAdmin?: boolean;
+  selectedDate?: dayjs.Dayjs;
   onClickCell: (day: dayjs.Dayjs, row: RowItem) => void;
 }
 
@@ -125,6 +126,7 @@ export function buildColumns({
   filterUsers,
   currentUserId,
   isAdmin,
+  selectedDate,
   onClickCell,
 }: BuildColumnsArgs): ColumnsType<RowItem> {
   return [
@@ -214,6 +216,12 @@ export function buildColumns({
         dataIndex: key,
         width: 64,
         align: 'center' as const,
+        onHeaderCell: selectedDate?.isSame(day, 'day')
+          ? () => ({
+              'data-selected-schedule-date': true,
+              style: { boxShadow: 'inset 0 -3px #1677ff' },
+            })
+          : undefined,
         showSorterTooltip: false,
         sorter: (a: RowItem, b: RowItem) => {
           return getSortableText(getDayInfo(a, key)).localeCompare(
@@ -238,6 +246,11 @@ export function buildColumns({
               workingDay={info?.workingDay}
               hasSeat={!!info?.seat?.id}
               holiday={!!holiday}
+              sx={
+                info?.pending
+                  ? { boxShadow: 'inset 0 0 0 2px #f59e0b' }
+                  : undefined
+              }
             >
               {text || holiday}
             </StyledTableCell>

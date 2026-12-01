@@ -5,7 +5,7 @@ import {
   UserToSeatFieldsFragment,
 } from '@/generated/graphql';
 import { isDefined } from '@/pages/seatselection/utils/common';
-import { Info, RowItem } from './types';
+import { Info, PreviewDay, RowItem } from './types';
 
 function getScheduleForDay(
   schedules: ScheduleFieldsFragment[],
@@ -55,12 +55,14 @@ export function buildScheduleRows({
   userToSeats,
   days,
   currentUserId,
+  previewDay,
 }: {
   users: UserFieldsFragment[];
   schedules: ScheduleFieldsFragment[];
   userToSeats: UserToSeatFieldsFragment[];
   days: dayjs.Dayjs[];
   currentUserId?: string;
+  previewDay?: PreviewDay;
 }): RowItem[] {
   return users.map((user) => {
     const row: RowItem = {
@@ -82,17 +84,16 @@ export function buildScheduleRows({
         dayInfo.comment = schedule.comment || undefined;
       }
 
-      if (schedule?.status === 'WFH') {
-        row.wfhDays += 1;
-      }
-
-      row.alDays += getLeaveDays(schedule?.status);
-
       if (userToSeat?.seat) {
         dayInfo.seat = userToSeat.seat;
       }
 
-      row[day.format('D')] = dayInfo;
+      const displayed = previewDay?.(user._id, day, dayInfo) ?? dayInfo;
+      if (displayed.status === 'WFH') {
+        row.wfhDays += 1;
+      }
+      row.alDays += getLeaveDays(displayed.status);
+      row[day.format('D')] = displayed;
     });
 
     return row;

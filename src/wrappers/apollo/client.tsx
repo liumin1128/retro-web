@@ -64,7 +64,8 @@ const retryLink = new RetryLink({
   },
   attempts: {
     max: 5,
-    retryIf: (error) => !!error,
+    retryIf: (error, operation) =>
+      !!error && operation.getContext().retry !== false,
   },
 });
 

@@ -24,25 +24,40 @@ import EditSchedulePanel from './components/EditSchedulePanel';
 import { buildColumns } from './columns';
 import useSchedule from './hooks/useSchedule';
 import { getDayInfo } from './utils';
-import { RowItem } from './types';
+import { Info, PreviewDay, RowItem } from './types';
 import styles from './index.less';
 
 interface Props {
   startDate: number;
   endDate: number;
   scroll: TableProps<RowItem>['scroll'];
+  preview?: {
+    selectedDate: dayjs.Dayjs;
+    disabled: boolean;
+    dayInfo: PreviewDay;
+    renderEditor: (cell: ScheduleCellEditor) => React.ReactNode;
+  };
+}
+
+export interface ScheduleCellEditor {
+  day: dayjs.Dayjs;
+  row: RowItem;
+  info: Info;
+  close: () => void;
 }
 
 export default function CustomizedTables({
   startDate,
   endDate,
   scroll,
+  preview,
 }: Props) {
   const theme = useTheme();
 
   const userInfoRes = useFindUserInfoQuery();
-  const [tableParams, setTableParams] =
-    React.useState<StoredTableParams>(getStoredTableParams);
+  const [tableParams, setTableParams] = React.useState<StoredTableParams>(() =>
+    preview ? {} : getStoredTableParams(),
+  );
   const isAdmin =
     userInfoRes.data?.findUserInfo?.tags?.includes('SeatSelectionAdmin');
   const nicknameFilters = normalizeFilterValues(tableParams.filters?.nickname);
@@ -62,6 +77,7 @@ export default function CustomizedTables({
     tags: selectedTags,
     users: selectedUsers,
     skip: shouldWaitForCurrentUser,
+    previewDay: preview?.dayInfo,
   });
   const filterUsersRes = useFindUsersQuery({
     variables: {
@@ -107,14 +123,19 @@ export default function CustomizedTables({
         : undefined,
     };
     setTableParams(nextParams);
-    storeTableFilters(filters);
+    if (!preview) storeTableFilters(filters);
   };
 
   const handleClickCell = (day: dayjs.Dayjs, row: RowItem) => {
+    if (preview?.disabled) return;
+
     const info = getDayInfo(row, day.format('D'));
+    const close = () => modalRef.current?.close();
     modalRef.current?.open({
       title: `${row.nickname} ${day.format('YYYY-MM-DD')}`,
       render: () => {
+        if (preview) return preview.renderEditor({ day, row, info, close });
+
         return (
           <EditSchedulePanel
             day={day}
@@ -128,11 +149,11 @@ export default function CustomizedTables({
                 status,
                 comment,
               });
-              modalRef.current?.close();
+              close();
             }}
             onSeatChange={async (seat) => {
               await toggleSeat({ date: day.valueOf(), user: row._id, seat });
-              modalRef.current?.close();
+              close();
             }}
           />
         );
@@ -149,6 +170,7 @@ export default function CustomizedTables({
     filterUsers,
     currentUserId,
     isAdmin,
+    selectedDate: preview?.selectedDate,
     onClickCell: handleClickCell,
   });
 

@@ -23,7 +23,7 @@ import {
 } from '@/pages/seatselection/services/scheduleService';
 import { isDefined } from '@/pages/seatselection/utils/common';
 import { buildScheduleRows, filterScheduleData } from '../utils';
-import { Info, RowItem } from '../types';
+import { Info, PreviewDay, RowItem } from '../types';
 // import useSubscriptionUserToSeat from './useSubscriptionUserToSeat';
 
 interface Props {
@@ -32,6 +32,7 @@ interface Props {
   tags?: string[];
   users?: string[];
   skip?: boolean;
+  previewDay?: PreviewDay;
 }
 
 // interface OutPut {
@@ -53,6 +54,7 @@ export default function useSchedule({
   tags,
   users,
   skip,
+  previewDay,
 }: Props): UseScheduleResult {
   const days = getMonthDays(dayjs(startDate).format('YYYY-MM'));
 
@@ -170,6 +172,7 @@ export default function useSchedule({
     userToSeats: filterScheduleData(userToSeatRes.data?.findUserToSeats),
     days,
     currentUserId: userInfoRes.data?.findUserInfo?._id,
+    previewDay,
   });
 
   return {

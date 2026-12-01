@@ -1,3 +1,4 @@
+import type { Dayjs } from 'dayjs';
 import { SeatFieldsFragment, UserFieldsFragment } from '@/generated/graphql';
 
 export interface Info {
@@ -5,7 +6,10 @@ export interface Info {
   seat?: SeatFieldsFragment;
   workingDay?: boolean;
   comment?: string;
+  pending?: boolean;
 }
+
+export type PreviewDay = (userId: string, day: Dayjs, info: Info) => Info;
 
 export interface RowItem extends UserFieldsFragment {
   isMe?: boolean;

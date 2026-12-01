@@ -81,6 +81,12 @@ export default [
             exact: true,
           },
           {
+            path: '/seatselection/schedule-ai',
+            component: '@/pages/seatselection/schedule-ai',
+            title: 'AI 排班',
+            exact: true,
+          },
+          {
             path: '/seatselection/setting',
             component: '@/pages/seatselection/setting',
             title: 'Seat Setting',

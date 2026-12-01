@@ -3,13 +3,16 @@ import dayjs, { Dayjs } from 'dayjs';
 import Typography from '@mui/material/Typography';
 import Container from '@mui/material/Container';
 import Stack from '@mui/material/Stack';
+import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import Tooltip from '@mui/material/Tooltip';
 import KeyboardArrowLeftIcon from '@mui/icons-material/KeyboardArrowLeft';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import ChecklistRtlIcon from '@mui/icons-material/ChecklistRtl';
+import { history } from 'umi';
 import Modal, { ModalMethods } from '@/components/ModalRefV2';
 import Table from '../components/ScheduleTable';
 import FullScreen from '../components/FullScreen';
@@ -133,6 +136,19 @@ const Retro: React.FunctionComponent = () => {
             <ChecklistRtlIcon />
           </IconButton>
         </Tooltip>
+
+        <Button
+          color="inherit"
+          startIcon={<AutoAwesomeIcon />}
+          aria-label="AI 排班"
+          onClick={() => {
+            history.push(
+              `/seatselection/schedule-ai?date=${date.format('YYYY-MM-DD')}`,
+            );
+          }}
+        >
+          AI
+        </Button>
       </>
     );
   };
