@@ -18,13 +18,13 @@ import { useFindUserInfoQuery } from '@/generated/graphql';
 import Table from '../components/ScheduleTable';
 import FullScreen from '../components/FullScreen';
 import MultiSelect from '../components/MultiSelect';
+import { canSeeScheduleAi } from '../utils/scheduleAiVisibility';
 
 const Retro: React.FunctionComponent = () => {
   const [date, setDate] = useState<Dayjs>(dayjs().startOf('day'));
   const [fullScreen, setFullScreen] = useState(false);
   const { data: userInfo } = useFindUserInfoQuery();
-  const isAdmin =
-    !!userInfo?.findUserInfo?.tags?.includes('SeatSelectionAdmin');
+  const showAi = canSeeScheduleAi(userInfo?.findUserInfo?.username);
 
   const toogleFullScreen = () => {
     setFullScreen(!fullScreen);
@@ -141,7 +141,7 @@ const Retro: React.FunctionComponent = () => {
           </IconButton>
         </Tooltip>
 
-        {isAdmin && (
+        {showAi && (
           <Button
             color="inherit"
             startIcon={<AutoAwesomeIcon />}
