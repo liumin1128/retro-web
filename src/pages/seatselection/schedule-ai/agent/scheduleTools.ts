@@ -3,6 +3,7 @@ import type { UserFieldsFragment } from '@/generated/graphql';
 import { parseScheduleDate } from '../drafts';
 import type { ScheduleChange } from '../drafts';
 import type useScheduleDrafts from '../useScheduleDrafts';
+import { getHolidayName } from '../../utils/holidays';
 import type { ToolExecutor } from './types';
 
 export const toolNames = new Map([
@@ -12,7 +13,7 @@ export const toolNames = new Map([
   ['get_user_day', '查询排班与空闲座位'],
   ['stage_wfh', '暂存 WFH'],
   ['stage_seat', '暂存选座'],
-  ['stage_wfh_by_tag', '按标签批量暂存 WFH'],
+  ['stage_wfh_by_tag', '按标签批量暂存 WFH（自动跳过节假日）'],
 ]);
 
 interface ToolContext
@@ -153,7 +154,26 @@ export function createScheduleTools(context: ToolContext): ToolExecutor {
           : parseScheduleDate(`${requiredText(args, 'month')}-01`);
       if (!month) throw new Error('月份无效，请使用 YYYY-MM');
 
-      const days = datesForWeekday(month, weekday);
+      const scheduledDays = datesForWeekday(month, weekday);
+      const skippedHolidays = scheduledDays.flatMap((date) => {
+        const holiday = getHolidayName(date);
+        return holiday
+          ? [{ date: date.format('YYYY-MM-DD'), name: holiday }]
+          : [];
+      });
+      const days = scheduledDays.filter((date) => !getHolidayName(date));
+      if (!days.length) {
+        return {
+          tag,
+          month: month.format('YYYY-MM'),
+          dates: [],
+          skippedHolidays,
+          matchedUsers: matches.length,
+          pendingCells: 0,
+          alreadyWfh: 0,
+        };
+      }
+
       const pendingCells = await stageGroupWfh(matches, days, signal);
       signal.throwIfAborted();
       setViewDate(days[0]);
@@ -164,6 +184,7 @@ export function createScheduleTools(context: ToolContext): ToolExecutor {
         matchedUsers: matches.length,
         pendingCells,
         alreadyWfh: matches.length * days.length - pendingCells,
+        skippedHolidays,
       };
     }
 
@@ -188,16 +209,24 @@ export function createScheduleTools(context: ToolContext): ToolExecutor {
     const day = parseScheduleDate(date);
     if (!day) throw new Error('日期无效，请使用 YYYY-MM-DD');
     const target = { user: describeUser(user), date };
+    const holiday = getHolidayName(day) ?? null;
 
     if (name === 'get_user_day') {
       const { info, availableSeats } = await inspectDay(user, day, signal);
       return {
         ...target,
+        holiday,
         status: info.status ?? null,
         seat: info.seat?.id ?? null,
         pending: !!info.pending,
         availableSeats: availableSeats.map((seat) => seat.id),
       };
+    }
+
+    if (holiday) {
+      throw new Error(
+        `${date} 是${holiday}法定节假日，已跳过。请不要在法定节假日安排 WFH 或选座。`,
+      );
     }
 
     let change: ScheduleChange = { kind: 'status', status: 'WFH' };

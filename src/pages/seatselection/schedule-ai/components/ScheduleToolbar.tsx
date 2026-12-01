@@ -3,6 +3,7 @@ import { history } from 'umi';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
+import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import KeyboardArrowLeftIcon from '@mui/icons-material/KeyboardArrowLeft';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
@@ -15,7 +16,9 @@ interface Props {
   draftCount: number;
   busy: boolean;
   saving: boolean;
+  aiOpen: boolean;
   onDateChange: (date: Dayjs) => void;
+  onToggleAi: () => void;
   onReview: () => void;
   onConfirm: () => void;
 }
@@ -25,7 +28,9 @@ export default function ScheduleToolbar({
   draftCount,
   busy,
   saving,
+  aiOpen,
   onDateChange,
+  onToggleAi,
   onReview,
   onConfirm,
 }: Props) {
@@ -71,6 +76,14 @@ export default function ScheduleToolbar({
         </IconButton>
       </Stack>
       <Stack direction="row" spacing={1} sx={{ ml: 'auto' }}>
+        <Button
+          startIcon={<AutoAwesomeRoundedIcon />}
+          aria-controls="schedule-ai-panel"
+          aria-expanded={aiOpen}
+          onClick={onToggleAi}
+        >
+          {aiOpen ? '收起 AI' : 'AI 助手'}
+        </Button>
         <Button disabled={!draftCount || busy} onClick={onReview}>
           查看草稿{draftCount ? `（${draftCount}）` : ''}
         </Button>

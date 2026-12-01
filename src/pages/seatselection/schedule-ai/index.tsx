@@ -9,7 +9,7 @@ import ScheduleTable from '../components/ScheduleTable';
 import { requestScheduleModel } from './agent/model';
 import { createScheduleTools } from './agent/scheduleTools';
 import useScheduleChat from './agent/useScheduleChat';
-import ChatPanel from './components/ChatPanel';
+import ChatPanel, { CHAT_PANEL_WIDTH } from './components/ChatPanel';
 import DraftEditor from './components/DraftEditor';
 import SaveDialog, { SaveResult } from './components/SaveDialog';
 import ScheduleToolbar from './components/ScheduleToolbar';
@@ -28,6 +28,7 @@ export default function ScheduleAi() {
   const activeDate = useRef(date);
   const table = useRef<HTMLDivElement>(null);
   const [reviewing, setReviewing] = useState(false);
+  const [aiOpen, setAiOpen] = useState(true);
   const client = useApolloClient();
   const { data: account } = useFindUserInfoQuery();
   const actor = account?.findUserInfo;
@@ -74,29 +75,34 @@ export default function ScheduleAi() {
   };
 
   return (
-    <Container maxWidth={false} sx={{ py: 2 }}>
-      <ScheduleToolbar
-        date={date}
-        draftCount={workspace.drafts.size}
-        busy={busy}
-        saving={workspace.saving}
-        onDateChange={changeDate}
-        onReview={() => setReviewing(true)}
-        onConfirm={confirm}
-      />
-      {workspace.report && <SaveResult report={workspace.report} />}
+    <Box
+      sx={{
+        minHeight: '100%',
+        mr: {
+          xs: 0,
+          sm: aiOpen ? `${CHAT_PANEL_WIDTH}px` : 0,
+        },
+        transition: (theme) =>
+          theme.transitions.create('margin-right', {
+            duration: 240,
+            easing: theme.transitions.easing.easeInOut,
+          }),
+      }}
+    >
+      <Container maxWidth={false} sx={{ py: 2 }}>
+        <ScheduleToolbar
+          date={date}
+          draftCount={workspace.drafts.size}
+          busy={busy}
+          saving={workspace.saving}
+          aiOpen={aiOpen}
+          onDateChange={changeDate}
+          onToggleAi={() => setAiOpen((value) => !value)}
+          onReview={() => setReviewing(true)}
+          onConfirm={confirm}
+        />
+        {workspace.report && <SaveResult report={workspace.report} />}
 
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: {
-            xs: 'minmax(0, 1fr)',
-            md: 'minmax(0, 1fr) minmax(310px, 28%)',
-          },
-          alignItems: 'start',
-          gap: 2,
-        }}
-      >
         <Box ref={table} sx={{ minWidth: 0 }}>
           <ScheduleTable
             startDate={date.startOf('month').valueOf()}
@@ -117,17 +123,22 @@ export default function ScheduleAi() {
             }}
           />
         </Box>
-        <ChatPanel chat={chat} disabled={!canUseAi || workspace.saving} />
-      </Box>
+        <ChatPanel
+          chat={chat}
+          disabled={!canUseAi || workspace.saving}
+          open={aiOpen}
+          onClose={() => setAiOpen(false)}
+        />
 
-      <SaveDialog
-        open={reviewing}
-        saving={workspace.saving}
-        drafts={workspace.drafts}
-        onClose={() => setReviewing(false)}
-        onRemove={workspace.discard}
-        onConfirm={confirm}
-      />
-    </Container>
+        <SaveDialog
+          open={reviewing}
+          saving={workspace.saving}
+          drafts={workspace.drafts}
+          onClose={() => setReviewing(false)}
+          onRemove={workspace.discard}
+          onConfirm={confirm}
+        />
+      </Container>
+    </Box>
   );
 }
